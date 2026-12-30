@@ -3,7 +3,7 @@ from pathlib import Path
 
 API = "https://vtuapi.internyet.in/api/v2/internships"
 PAGE = "https://vtu.internyet.in/internships/"
-TYPES = {"free", "stipend"}          # edit to change the filter
+TYPES = ("free", "stip")             # edit to change the filter
 STATE = Path("seen.json")
 
 def get(page):
@@ -37,7 +37,7 @@ def find_items(node):
 
 def fetch_all():
     items = {}
-    for page in range(1, 301):
+    for page in range(1, 1001):
         new = [i for i in find_items(get(page)) if str(i["id"]) not in items]
         if not new:
             break
@@ -46,7 +46,7 @@ def fetch_all():
     return items
 
 def kind(item):
-    return str(item.get("internship_type", "")).strip().lower()
+    return str(item.get("type", "")).strip().lower()
 
 def notify(text):
     req = urllib.request.Request(f"https://ntfy.sh/{os.environ['NTFY_TOPIC']}",
@@ -63,11 +63,12 @@ def main():
     items = fetch_all()
     if not items:
         raise SystemExit("No internships returned: the API may have changed.")
-    matches = {k: v for k, v in items.items() if kind(v) in TYPES}
+    matches = {k: v for k, v in items.items() if any(t in kind(v) for t in TYPES)}
+    print("Types on site:", sorted({kind(v) for v in items.values()}))
     print(f"Fetched {len(items)}, matched {len(matches)}")
     if not matches:
         print("Sample record:", json.dumps(next(iter(items.values())))[:2000])
-        raise SystemExit("Nothing matched: check the internship_type field.")
+        raise SystemExit("Nothing matched: check the type field.")
 
     first_run = not STATE.exists()
     seen = set() if first_run else set(json.loads(STATE.read_text()))
